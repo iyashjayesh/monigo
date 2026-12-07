@@ -328,3 +328,49 @@ func ViewFunctionMetrics(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to encode response", http.StatusInternalServerError)
 	}
 }
+
+// GetFunctionFlameGraph returns one traced function's profile as a call tree
+// for the dashboard's flame graph.
+// GET /monigo/api/v1/function-flame?name=FunctionName&profile=mem|cpu
+//
+// profile defaults to mem: a heap profile always has data, while a CPU
+// profile of a short call usually has none. A function with no usable profile
+// is a 200 with no root and a note saying why, the same way function-details
+// reports it -- that is something to show the operator, not a failed request.
+func GetFunctionFlameGraph(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	name := r.URL.Query().Get("name")
+	if name == "" {
+		http.Error(w, "Function name is required to get a flame graph", http.StatusBadRequest)
+		return
+	}
+	kind := r.URL.Query().Get("profile")
+	if kind == "" {
+		kind = core.FlameProfileMem
+	}
+	if kind != core.FlameProfileMem && kind != core.FlameProfileCPU {
+		http.Error(w, "profile must be mem or cpu", http.StatusBadRequest)
+		return
+	}
+
+	metrics := core.FunctionTraceDetails()[name]
+	if metrics == nil {
+		http.Error(w, "Function not found", http.StatusNotFound)
+		return
+	}
+
+	graph, err := core.FunctionFlameGraph(name, kind, metrics)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(graph); err != nil {
+		http.Error(w, "Failed to encode response", http.StatusInternalServerError)
+	}
+}

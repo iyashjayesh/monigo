@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Flame graphs on the Functions page** (#43). Opening a traced function
+  now draws its profile as a flame graph above the text report: click a frame
+  to zoom in, the trail above it to zoom out, Escape to reset; hover for the
+  full name, value, share of the total and self cost. It opens on memory,
+  because a heap profile always has data -- a CPU profile of a call shorter
+  than the profiler's 10ms period usually has none, and the graph says so
+  rather than drawing an empty frame. Inline SVG with no library: d3 would
+  nearly double the embedded dashboard and could not load from a CDN
+  airgapped. Served from `GET /monigo/api/v1/function-flame?name=&profile=mem|cpu`,
+  which reads the same sample type as the text report, so the two never
+  disagree about what was measured
+
 ### Changed
 - **Releases are published by CI from the tag.** Pushing a `v*` tag now checks
   that `CHANGELOG.md` has a stamped section matching it, then publishes the
