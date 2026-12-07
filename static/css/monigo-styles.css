@@ -901,6 +901,93 @@
     color: var(--ink-subtle);
 }
 
+/* --- Flame graph (issue #43) ----------------------------------------------
+   Inline SVG drawn by functions-view.js. Frame fills come from the --series
+   tokens at low opacity so the labels stay on --ink in both themes. */
+
+.mg-flame {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-3);
+}
+
+.mg-flame-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-4);
+}
+
+.mg-flame-caption,
+.mg-flame-note {
+    margin: 0;
+    font: 400 var(--t-meta) var(--font-sans);
+    color: var(--ink-muted);
+}
+
+.mg-flame-note {
+    color: var(--ink-subtle);
+}
+
+.mg-flame-crumbs {
+    font: 500 var(--t-meta) var(--font-mono);
+    color: var(--ink-subtle);
+    overflow-wrap: anywhere;
+}
+
+.mg-flame-crumbs button {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--accent-text);
+    cursor: pointer;
+}
+
+.mg-flame-crumbs button:disabled {
+    color: var(--ink);
+    cursor: default;
+}
+
+.mg-flame-crumbs button:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+
+.mg-flame-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.mg-flame-frame {
+    cursor: pointer;
+}
+
+.mg-flame-frame rect {
+    fill-opacity: 0.32;
+}
+
+.mg-flame-frame:hover rect {
+    fill-opacity: 0.55;
+}
+
+.mg-flame-frame:focus {
+    outline: none;
+}
+
+.mg-flame-frame:focus-visible rect {
+    fill-opacity: 0.55;
+    stroke: var(--focus);
+    stroke-width: 2;
+}
+
+.mg-flame-frame text {
+    fill: var(--ink);
+    font: 500 var(--t-mono-s) var(--font-mono);
+    pointer-events: none;
+}
+
 /* --- Reports board ---------------------------------------------------------
 
    Window and topic across the top, one card per field below. RESOLUTION and

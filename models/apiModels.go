@@ -203,6 +203,34 @@ type FunctionTraceDetails struct {
 	FunctionCodeTrace string   `json:"function_code_trace"`
 }
 
+// FlameGraph is one traced function's profile as a call tree, for the
+// dashboard's flame graph.
+//
+// Root is nil when there is nothing to draw -- no profile captured, or a CPU
+// profile with no samples -- and Note then says why, in words fit to show the
+// operator. A blank frame reads as a broken feature; a sentence does not.
+type FlameGraph struct {
+	FunctionName string `json:"function_name"`
+	// Profile is "mem" or "cpu", echoing the request.
+	Profile string `json:"profile"`
+	// SampleType and Unit say what Value measures, e.g. "inuse_space" in
+	// "bytes" or "cpu" in "nanoseconds". They are the same sample type the
+	// text report uses, so the two views agree.
+	SampleType string     `json:"sample_type"`
+	Unit       string     `json:"unit"`
+	Total      int64      `json:"total"`
+	Note       string     `json:"note,omitempty"`
+	Root       *FlameNode `json:"root,omitempty"`
+}
+
+// FlameNode is one frame in a flame graph. Value includes every child, so a
+// node's own (self) cost is Value minus the sum of its children's.
+type FlameNode struct {
+	Name     string       `json:"name"`
+	Value    int64        `json:"value"`
+	Children []*FlameNode `json:"children,omitempty"`
+}
+
 // Profiles represents the profiles.
 type Profiles struct {
 	CPU string `json:"cpu_profile"`

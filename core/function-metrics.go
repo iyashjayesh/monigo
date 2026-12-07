@@ -358,7 +358,7 @@ func ViewFunctionMetrics(name, reportType string, metrics *models.FunctionMetric
 	// command line, so this is no longer a shell-injection guard. It stays
 	// because a name with control characters cannot match a real Go symbol and
 	// signals a malformed request.
-	if strings.HasPrefix(name, "-") || strings.ContainsAny(name, ";&|$` \t\n") {
+	if !validFunctionName(name) {
 		return models.FunctionTraceDetails{
 			FunctionName: name,
 			CoreProfile: models.Profiles{

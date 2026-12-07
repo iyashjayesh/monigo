@@ -2,10 +2,12 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -348,5 +350,87 @@ func TestServiceInfoExposesStorageFootprint(t *testing.T) {
 		if v, present := info["storage_on_disk"]; present {
 			t.Errorf("storage_on_disk = %v for the memory backend; it should be omitted", v)
 		}
+	}
+}
+
+func TestGetFunctionFlameGraph_RejectsBadRequests(t *testing.T) {
+	for _, tc := range []struct {
+		name, method, url string
+		want              int
+	}{
+		{"wrong method", http.MethodPost, "/monigo/api/v1/function-flame?name=x", http.StatusMethodNotAllowed},
+		{"no name", http.MethodGet, "/monigo/api/v1/function-flame", http.StatusBadRequest},
+		{"unknown profile", http.MethodGet, "/monigo/api/v1/function-flame?name=x&profile=goroutine", http.StatusBadRequest},
+		{"unknown function", http.MethodGet, "/monigo/api/v1/function-flame?name=nonexistent", http.StatusNotFound},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			GetFunctionFlameGraph(w, httptest.NewRequest(tc.method, tc.url, nil))
+			if w.Code != tc.want {
+				t.Errorf("got %d, want %d (%s)", w.Code, tc.want, w.Body.String())
+			}
+		})
+	}
+}
+
+// flameTarget is a named function so TraceFunction records it under a stable
+// name rather than a closure's func1.
+func flameTarget() {
+	buf := make([]byte, 1<<20)
+	buf[0] = 1
+}
+
+// A traced call end to end: TraceFunction writes the profiles, the endpoint
+// reads them back as a tree.
+func TestGetFunctionFlameGraph_TracedFunction(t *testing.T) {
+	core.SetSamplingRate(1)
+	t.Cleanup(func() { core.SetSamplingRate(100) })
+	core.TraceFunction(context.Background(), flameTarget)
+
+	var name string
+	for n := range core.FunctionTraceDetails() {
+		if strings.HasSuffix(n, ".flameTarget") {
+			name = n
+		}
+	}
+	if name == "" {
+		t.Fatal("TraceFunction did not record flameTarget")
+	}
+
+	for _, tc := range []struct{ query, wantProfile string }{
+		{"", "mem"}, // memory is the default
+		{"&profile=mem", "mem"},
+		{"&profile=cpu", "cpu"},
+	} {
+		t.Run("profile="+tc.wantProfile+tc.query, func(t *testing.T) {
+			url := "/monigo/api/v1/function-flame?name=" + name + tc.query
+			w := httptest.NewRecorder()
+			GetFunctionFlameGraph(w, httptest.NewRequest(http.MethodGet, url, nil))
+
+			if w.Code != http.StatusOK {
+				t.Fatalf("got %d: %s", w.Code, w.Body.String())
+			}
+			if ct := w.Header().Get("Content-Type"); ct != "application/json" {
+				t.Errorf("Content-Type = %q", ct)
+			}
+			var g models.FlameGraph
+			if err := json.Unmarshal(w.Body.Bytes(), &g); err != nil {
+				t.Fatalf("decoding: %v", err)
+			}
+			if g.FunctionName != name || g.Profile != tc.wantProfile {
+				t.Errorf("got %s/%s, want %s/%s", g.FunctionName, g.Profile, name, tc.wantProfile)
+			}
+			t.Logf("%s: sample_type=%s total=%d has_root=%v note=%q", tc.wantProfile, g.SampleType, g.Total, g.Root != nil, g.Note)
+			// Either a tree or a reason there is none -- never a silent blank.
+			if g.Root == nil && g.Note == "" {
+				t.Error("no tree and no note")
+			}
+			if g.Root != nil && g.Root.Value != g.Total {
+				t.Errorf("root = %d, total = %d", g.Root.Value, g.Total)
+			}
+			if tc.wantProfile == "mem" && g.SampleType != "inuse_space" {
+				t.Errorf("memory sample type = %q, want inuse_space as the text report shows", g.SampleType)
+			}
+		})
 	}
 }

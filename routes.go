@@ -46,6 +46,7 @@ func apiRoutes() []apiRoute {
 		{"/go-routines-stats", api.GetGoRoutinesStats},
 		{"/function", api.GetFunctionTraceDetails},
 		{"/function-details", api.ViewFunctionMetrics},
+		{"/function-flame", api.GetFunctionFlameGraph},
 		{"/reports", api.GetReportData},
 		{"/exporters", api.GetExportersStatus},
 	}

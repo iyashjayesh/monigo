@@ -302,6 +302,7 @@ See [`example/router-integration/`](example/router-integration/) for complete ex
 | GET | `/monigo/api/v1/go-routines-stats` | Goroutine stack analysis |
 | GET | `/monigo/api/v1/function` | Function trace summary |
 | GET | `/monigo/api/v1/function-details` | pprof reports for a function |
+| GET | `/monigo/api/v1/function-flame` | A function's profile as a flame graph tree (`?name=&profile=mem\|cpu`) |
 | POST | `/monigo/api/v1/reports` | Aggregated report data |
 | GET | `/metrics` | Prometheus scrape endpoint |
 
